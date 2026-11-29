@@ -82,7 +82,7 @@ const sayBtn = (text, label) => '<button class="say" type="button" data-act="say
    State and saving
    ========================================================================= */
 function blank() {
-  return { v: 2, updatedAt: 0, startLevel: "A2", goal: 60, rate: 1, xp: 0, days: {}, lessons: {}, vocab: {}, cards: {}, writing: [], migrated: false, welcomed: false };
+  return { v: 2, updatedAt: 0, startLevel: "A2", goal: 60, minutes: 10, rate: 1, xp: 0, days: {}, lessons: {}, vocab: {}, cards: {}, writing: [], migrated: false, welcomed: false };
 }
 const SYNC_TEXT = {
   local: "Ta progression est enregistrée dans ce navigateur.",
@@ -223,7 +223,26 @@ function gradeCard(key, q) {
   if (q === 0) c.b = 0; else if (q === 2) c.b = Math.min(6, c.b + 1);
   c.d = addDays(dayKey(), n);
 }
-function dueKeys() { const t = dayKey(); return Object.keys(S().cards).filter(k => S().cards[k].d <= t && cardData(k)); }
+function dueKeys() {
+  const t = dayKey(), C = S().cards;
+  // oldest first, mistakes before everything else on the same day
+  return Object.keys(C).filter(k => C[k].d <= t && cardData(k))
+    .sort((a, b) => C[a].d.localeCompare(C[b].d) || (b[0] === "M") - (a[0] === "M"));
+}
+/* Daily review budget, as in Code Hub: a fixed number of cards per day, set by the chosen review time.
+   Cards beyond the budget wait for the next days (oldest first). */
+const REVIEW_CAP = { 5: 5, 10: 8, 20: 12, 30: 18 };
+const capFor = m => REVIEW_CAP[m] || 8;
+function revTarget() {
+  const k = dayKey();
+  const d = S().days[k];
+  if (d && d.rt != null) return d.rt;
+  const n = Math.min(capFor(S().minutes), dueKeys().length);
+  if (n > 0) { (S().days[k] || (S().days[k] = { xp: 0, l: 0, r: 0, p: 0, v: 0 })).rt = n; Store.change(); }
+  return n;
+}
+const revLeft = () => Math.max(0, revTarget() - todayRec().r);
+const revMinutes = n => Math.max(1, Math.round(n * 25 / 60));
 const fmtDays = n => n === 1 ? "demain" : n < 31 ? "dans " + n + " j" : "dans " + Math.round(n / 30) + " mois";
 function cardData(key) {
   const p = key.split("|"), t = p[0], a = p[1], b = +p[2];
@@ -446,8 +465,8 @@ function updateHeader() {
   f.innerHTML = icon("flame") + st; f.classList.toggle("off", st === 0);
   f.title = st ? plural(st, "jour") + " d'affilée" : "Fais une activité aujourd'hui pour lancer ta série";
   $("#st-xp").textContent = todayRec().xp + " / " + S().goal + " XP";
-  const due = dueKeys().length;
-  $$("[data-due]").forEach(b => { b.hidden = !due; b.textContent = due > 99 ? "99+" : String(due); });
+  const due = revLeft();
+  $$("[data-due]").forEach(b => { b.hidden = !due; b.textContent = String(due); });
 }
 
 /* =========================================================================
@@ -539,8 +558,10 @@ VIEWS.aujourdhui = function () {
       ? { done: t.v > 0, title: "Apprends ta première liste de mots", sub: nv.level + " · " + nv.title + " · 14 mots", href: "#" + nv.id, cta: "Ouvrir", label: "Vocabulaire" }
       : { done: true, title: "Vocabulaire", sub: "", href: "#vocabulaire", cta: "Voir", label: "Vocabulaire" });
   } else {
-    steps.push(due
-      ? { done: false, title: plural(due, "carte") + " à revoir", sub: "Répétition espacée : cinq minutes suffisent.", href: "#revisions", cta: "Réviser", label: "Révisions" }
+    const tgt = revTarget(), left = revLeft();
+    steps.push(left
+      ? { done: false, title: plural(left, "carte") + " à revoir", sub: "≈ " + revMinutes(left) + " min" + (t.r ? " · déjà " + t.r + " faite" + (t.r > 1 ? "s" : "") : ""), href: "#revisions", cta: "Réviser", label: "Révisions" }
+      : tgt ? { done: true, title: "Révisions du jour faites", sub: plural(t.r, "carte") + " revue" + (t.r > 1 ? "s" : "") + ". Le reste attend demain.", href: "#revisions", cta: "Réviser plus", label: "Révisions" }
       : { done: true, title: "Révisions à jour", sub: nv ? "Pour aller plus loin : la liste « " + nv.title + " »." : "Reviens demain pour la suite.", href: nv ? "#" + nv.id : "#revisions", cta: nv ? "Vocabulaire" : "Voir", label: "Révisions" });
   }
   const pr = practiceOfDay();
@@ -571,7 +592,7 @@ VIEWS.aujourdhui = function () {
     + metro()
     + '<section class="mission"><div class="card-head"><h2>Mission du jour</h2><span class="muted small">' + steps.filter(x => x.done).length + " / 3</span></div><ol>"
     + steps.map((x, i) => '<li class="step' + (x.done ? " done" : "") + '"><span class="num">' + (x.done ? icon("check") : i + 1) + '</span><span class="what"><span class="eyebrow">' + x.label + "</span><b>" + esc(x.title) + '</b><span class="muted">' + esc(x.sub) + '</span></span><a class="btn ' + (x.done ? "ghost" : "") + ' small go" href="' + x.href + '"' + (x.tab ? ' data-act="setPractice" data-tab="' + x.tab + '"' : "") + ">" + x.cta + "</a></li>").join("")
-    + "</ol>" + (allDone ? '<p class="mission-done">Journée validée. Reviens demain pour garder ta série.</p>' : "") + "</section>"
+    + "</ol>" + (allDone ? '<p class="mission-done">Journée validée. Reviens demain pour garder ta série.</p>' : '<p class="small muted" style="margin-top:10px"><b>Soir de fatigue ?</b> Tes révisions seules suffisent à garder ta série.</p>') + "</section>"
     + '<div class="grid-2">'
     + (dd ? '<section class="card"><p class="eyebrow">Expression du jour</p><p class="quote-en" style="margin-top:10px"><span>' + esc(dd.en) + "</span>" + sayBtn(dd.en + " " + dd.ex) + '</p><p class="muted" style="margin-top:4px">' + esc(dd.fr) + '</p><p style="margin-top:12px"><em>' + esc(dd.ex) + '</em></p><p class="small muted" style="margin-top:8px">' + esc(dd.note) + "</p></section>" : "")
     + '<section class="card"><div class="card-head" style="margin-bottom:4px"><p class="eyebrow">Ta semaine</p><span class="small muted">' + (st ? plural(st, "jour") + " d'affilée" : "Lance ta série aujourd'hui") + '</span></div><div class="week">' + week.join("") + '</div><p class="small muted" style="margin-top:10px">Record : ' + plural(bestStreak(), "jour") + " · " + s.xp + " XP au total</p></section>"
@@ -687,7 +708,7 @@ function finishRun(L) {
   Run.finished = true;
   const prev = S().lessons[L.id];
   S().lessons[L.id] = { best: Math.max(prev ? prev.best : 0, Run.score), last: Run.score, n: (prev ? prev.n : 0) + 1, at: dayKey() };
-  L.cards.forEach((_, k) => addCard("L|" + L.id + "|" + k));
+  L.cards.slice(0, 3).forEach((_, k) => addCard("L|" + L.id + "|" + k));
   Run.wrong.forEach(k => addCard("M|" + L.id + "|" + k, true));
   bump("l");
   const bonus = prev ? 5 : 20;
@@ -700,7 +721,7 @@ function resultHTML(L) {
   const msg = Run.score === 6 ? "Parfait : c'est acquis."
     : Run.score >= 4 ? "Leçon validée. Les phrases ratées reviendront dans tes révisions."
       : "Relis « Quand l'utiliser » et « Pièges », puis refais les exercices : c'est normal de se tromper au début.";
-  return '<div class="result"><p class="eyebrow">Résultat</p><p class="score">' + Run.score + "/6</p><p>" + msg + '</p><p class="small muted">+' + Run.xp + " XP · 5 phrases ajoutées à tes révisions" + (Run.wrong.length ? " · " + plural(Run.wrong.length, "erreur") + " à revoir demain" : "") + "</p>"
+  return '<div class="result"><p class="eyebrow">Résultat</p><p class="score">' + Run.score + "/6</p><p>" + msg + '</p><p class="small muted">+' + Run.xp + " XP · 3 phrases ajoutées à tes révisions" + (Run.wrong.length ? " · " + plural(Run.wrong.length, "erreur") + " à revoir demain" : "") + "</p>"
     + (L.murphy ? '<p class="small">Pour ancrer la règle : ' + esc(L.murphy) + " dans ton livre.</p>" : "")
     + '<div class="row" style="justify-content:center">' + (nx ? '<a class="btn" href="#' + nx.id + '">Leçon suivante ' + icon("arrow") + "</a>" : "") + '<button class="btn ghost" data-act="retry">Refaire les exercices</button><a class="btn ghost" href="#aujourdhui">Accueil</a></div></div>';
 }
@@ -710,55 +731,52 @@ function resultHTML(L) {
    ========================================================================= */
 let Rev = null;
 VIEWS.revisions = function () {
-  const head = pageHead("Répétition espacée", "Révisions", "Chaque carte revient juste avant que tu l'oublies : demain, puis dans 2, 4, 8, 16 jours… Réponds de tête (ou écris ta réponse) <b>avant</b> de retourner la carte : c'est cet effort de rappel qui fixe la mémoire.");
-  if (Rev && !Rev.done) return head + '<div id="revbox"></div><p class="small muted">Raccourcis clavier : Espace pour retourner, 1 · 2 · 3 pour noter.</p>';
-  const due = dueKeys();
+  const head = pageHead("Répétition espacée", "Révisions", "Quelques cartes par jour, pas plus : chaque carte revient juste avant que tu l'oublies (demain, puis dans 2, 4, 8, 16 jours…). Réponds dans ta tête <b>avant</b> d'afficher la réponse : c'est cet effort qui fixe la mémoire.");
+  if (Rev && !Rev.done) return head + '<div id="revbox"></div><p class="small muted">Raccourcis clavier : Espace pour afficher la réponse, 1 · 2 · 3 pour noter.</p>';
+  const due = dueKeys(), tgt = revTarget(), left = revLeft(), t = todayRec();
   const total = Object.keys(S().cards).length;
   let done = "";
-  if (Rev && Rev.done) done = '<section class="card"><p class="eyebrow">Session terminée</p><h2 style="margin-top:6px">' + Rev.ok + " / " + Rev.n + ' cartes sues</h2><p class="muted" style="margin-top:6px">Les cartes « À revoir » reviennent demain. Les autres s\'espacent.</p></section>';
-  if (!due.length) {
-    const next = Object.values(S().cards).map(c => c.d).sort()[0];
-    return head + done + '<section class="card empty"><h2>Rien à revoir pour l\'instant</h2><p>' + (total ? plural(total, "carte") + " dans ton paquet. Prochaine révision : " + (next ? fmtDays(Math.max(1, daysBetween(dayKey(), next))) : "bientôt") + "." : "Ton paquet est vide : chaque leçon terminée et chaque liste de vocabulaire apprise y ajoutent des cartes.") + '</p><div class="row" style="justify-content:center"><a class="btn" href="#vocabulaire">Apprendre une liste</a><a class="btn ghost" href="#parcours">Faire une leçon</a></div></section>';
+  if (Rev && Rev.done) done = '<section class="card"><p class="eyebrow">Session terminée</p><h2 style="margin-top:6px">' + Rev.ok + " / " + Rev.n + ' cartes sues</h2><p class="muted" style="margin-top:6px">Les cartes « Raté » reviennent demain. Les autres s\'espacent.</p></section>';
+  if (!total) return head + done + '<section class="card empty"><h2>Ton paquet est vide</h2><p>Chaque leçon terminée et chaque liste de vocabulaire apprise y ajoutent des cartes.</p><div class="row" style="justify-content:center"><a class="btn" href="#vocabulaire">Apprendre une liste</a><a class="btn ghost" href="#parcours">Faire une leçon</a></div></section>';
+  if (left) {
+    return head + done + '<section class="card"><p class="eyebrow">Aujourd\'hui</p><h2 style="margin-top:6px">' + plural(left, "carte") + " · ≈ " + revMinutes(left) + ' min</h2><p class="muted" style="margin-top:6px">' + (due.length > left ? plural(due.length - left, "autre carte", "autres cartes") + " attend" + (due.length - left > 1 ? "ent" : "") + " les jours suivants : c'est normal, la dose du jour est volontairement courte." : "Toutes tes cartes du jour.") + '</p><div class="row" style="margin-top:16px"><button class="btn" data-act="revStart">Commencer</button></div></section>';
   }
-  const kinds = { L: 0, V: 0, M: 0, X: 0 };
-  due.forEach(k => { kinds[k[0]]++; });
-  const parts = [];
-  if (kinds.L) parts.push(plural(kinds.L, "phrase") + " de leçons");
-  if (kinds.V) parts.push(plural(kinds.V, "mot") + " de vocabulaire");
-  if (kinds.M) parts.push(plural(kinds.M, "erreur") + " à corriger");
-  if (kinds.X) parts.push(plural(kinds.X, "expression"));
-  return head + done + '<section class="card"><p class="eyebrow">Aujourd\'hui</p><h2 style="margin-top:6px">' + plural(due.length, "carte") + ' à revoir</h2><p class="muted" style="margin-top:6px">' + parts.join(" · ") + '</p><div class="row" style="margin-top:16px"><button class="btn" data-act="revStart">Commencer' + (due.length > 30 ? " (30 cartes)" : "") + "</button></div></section>";
+  const next = Object.values(S().cards).map(c => c.d).filter(d => d > dayKey()).sort()[0];
+  return head + done + '<section class="card empty"><h2>' + (tgt ? "Révisions du jour terminées" : "Rien à revoir aujourd'hui") + "</h2><p>" + (t.r ? plural(t.r, "carte") + " revue" + (t.r > 1 ? "s" : "") + " aujourd'hui. " : "") + (due.length ? plural(due.length, "carte") + " en attente pour les prochains jours." : next ? "Prochaine révision " + fmtDays(Math.max(1, daysBetween(dayKey(), next))) + "." : "") + '</p><div class="row" style="justify-content:center"><button class="btn ghost" data-act="revMore">Réviser plus (' + Math.min(8, due.length || total) + " cartes" + (due.length ? "" : " en avance") + ')</button><a class="btn ghost" href="#aujourdhui">Retour à la mission</a></div></section>';
 };
-function revStart() { Rev = { q: shuffle(dueKeys()).slice(0, 30), i: 0, shown: false, ok: 0, n: 0, done: false, typed: "" }; render(true); }
+function revStart(more) {
+  let q = dueKeys();
+  if (more) { if (!q.length) q = Object.keys(S().cards).filter(k => cardData(k)).sort((a, b) => S().cards[a].d.localeCompare(S().cards[b].d)); q = q.slice(0, 8); }
+  else q = q.slice(0, revLeft());
+  Rev = { q, i: 0, shown: false, ok: 0, n: 0, done: false, extra: !!more };
+  render(true);
+}
 function renderRev() {
   const box = $("#revbox"); if (!box || !Rev) return;
   const key = Rev.q[Rev.i]; const c = cardData(key);
   if (!c) { Rev.i++; if (Rev.i >= Rev.q.length) { Rev.done = true; render(false); } else renderRev(); return; }
   const card = S().cards[key];
   const front = c.frontRich ? qhtml(c.front) : esc(c.front);
-  let html = '<div class="flash"><div class="row" style="justify-content:space-between"><span class="small muted">' + esc(c.tag) + '</span><span class="small muted">' + (Rev.i + 1) + " / " + Rev.q.length + "</span></div>"
+  let html = '<div class="flash"><div class="row" style="justify-content:space-between"><span class="small muted">' + esc(c.tag) + '</span><span class="small muted">' + (Rev.i + 1) + " / " + Rev.q.length + (Rev.extra ? " · en plus" : "") + "</span></div>"
+    + '<div class="ex-progress">' + Rev.q.map((_, k) => '<i class="' + (k < Rev.i ? "ok" : k === Rev.i ? "cur" : "") + '"></i>').join("") + "</div>"
     + '<p class="front">' + front + (c.hint ? ' <span class="muted small">(' + esc(c.hint) + ")</span>" : "") + "</p>";
   if (!Rev.shown) {
-    html += '<form data-form="rev" class="row"><input class="field" id="rev-input" style="flex:1;min-width:180px" autocomplete="off" spellcheck="false" placeholder="' + (c.mistake ? "Ta correction (facultatif)" : "Ta réponse en anglais (facultatif)") + '" aria-label="Ta réponse"><button class="btn" type="submit">Retourner la carte</button></form>';
+    html += '<p class="small muted">' + (c.mistake ? "Trouve la bonne réponse dans ta tête, puis vérifie." : "Dis la phrase en anglais dans ta tête (ou à voix haute), puis vérifie.") + '</p><div><button class="btn" id="rev-show" data-act="revFlip">Afficher la réponse</button></div>';
   } else {
-    const typed = Rev.typed.trim();
-    let verdict = "";
-    if (typed) { const m = matchWords(c.back, typed); verdict = '<p class="small" style="color:' + (m.score >= 0.9 ? "var(--good)" : "var(--warn)") + '">Ta réponse : ' + esc(typed) + (m.score >= 0.9 ? " · très proche" : "") + "</p>"; }
-    html += '<div class="back"><p class="en"><span>' + esc(c.back) + "</span>" + sayBtn(c.say || c.back) + "</p>" + verdict + (c.extra ? '<p class="muted">' + rich(c.extra) + "</p>" : "") + (c.extraFr ? '<p class="small muted">' + esc(c.extraFr) + "</p>" : "") + "</div>"
-      + '<div class="grades">' + [["À revoir", 0], ["Difficile", 1], ["Je savais", 2]].map(g => '<button class="grade g' + g[1] + '" data-act="grade" data-q="' + g[1] + '">' + g[0] + "<span>" + fmtDays(nextInterval(card, g[1])) + "</span></button>").join("") + "</div>";
+    html += '<div class="back"><p class="en"><span>' + esc(c.back) + "</span>" + sayBtn(c.say || c.back) + "</p>" + (c.extra ? '<p class="muted">' + rich(c.extra) + "</p>" : "") + (c.extraFr ? '<p class="small muted">' + esc(c.extraFr) + "</p>" : "") + "</div>"
+      + '<div class="grades">' + [["Raté", 0], ["Difficile", 1], ["Facile", 2]].map(g => '<button class="grade g' + g[1] + '" data-act="grade" data-q="' + g[1] + '">' + g[0] + "<span>" + fmtDays(nextInterval(card, g[1])) + "</span></button>").join("") + "</div>";
   }
   box.innerHTML = html + "</div>";
-  if (!Rev.shown && !isTouch) { const i = $("#rev-input"); if (i) i.focus({ preventScroll: true }); }
-  if (Rev.shown && c.say && Voice.mode && Rev.autoSay) Voice.say(c.say);
+  if (!Rev.shown && !isTouch) { const b = $("#rev-show"); if (b) b.focus({ preventScroll: true }); }
 }
-function revFlip() { if (!Rev || Rev.shown) return; const i = $("#rev-input"); Rev.typed = i ? i.value : ""; Rev.shown = true; renderRev(); }
+function revFlip() { if (!Rev || Rev.shown) return; Rev.shown = true; renderRev(); }
 function revGrade(q) {
   if (!Rev || !Rev.shown) return;
   const key = Rev.q[Rev.i];
   gradeCard(key, q); bump("r"); Rev.n++; if (q > 0) Rev.ok++;
   addXP(q === 2 ? 3 : 2, true);
-  Rev.i++; Rev.shown = false; Rev.typed = "";
-  if (Rev.i >= Rev.q.length) { Rev.done = true; toast("Session terminée"); render(true); } else renderRev();
+  Rev.i++; Rev.shown = false;
+  if (Rev.i >= Rev.q.length) { Rev.done = true; toast(Rev.extra ? "Bonus terminé" : "Révisions du jour faites"); render(true); } else renderRev();
 }
 
 /* =========================================================================
@@ -1109,10 +1127,11 @@ VIEWS.plan = function () {
     + '<section class="card"><h2>Réglages</h2><div class="kv" style="margin-top:14px">'
     + '<label for="set-level">Niveau de départ</label><select class="field" id="set-level" data-set="startLevel">' + LEVELS.map(l => '<option value="' + l + '"' + (l === s.startLevel ? " selected" : "") + ">" + l + " · " + LEVEL_INFO[l].name + "</option>").join("") + "</select>"
     + '<label for="set-goal">Objectif quotidien</label><select class="field" id="set-goal" data-set="goal">' + [[30, "30 XP · environ 15 min"], [60, "60 XP · environ 30 min"], [100, "100 XP · environ 45 min"], [150, "150 XP · environ 1 h"]].map(g => '<option value="' + g[0] + '"' + (g[0] === s.goal ? " selected" : "") + ">" + g[1] + "</option>").join("") + "</select>"
+    + '<label for="set-minutes">Révisions par jour</label><select class="field" id="set-minutes" data-set="minutes">' + [[5, "5 cartes · environ 2 min"], [10, "8 cartes · environ 3 min"], [20, "12 cartes · environ 5 min"], [30, "18 cartes · environ 8 min"]].map(g => '<option value="' + g[0] + '"' + (g[0] === (s.minutes || 10) ? " selected" : "") + ">" + g[1] + "</option>").join("") + "</select>"
     + '<label for="set-rate" class="needs-audio">Vitesse de la voix</label><select class="field needs-audio" id="set-rate" data-set="rate">' + [[0.8, "Lente"], [0.9, "Un peu lente"], [1, "Normale"], [1.15, "Rapide"]].map(g => '<option value="' + g[0] + '"' + (g[0] === s.rate ? " selected" : "") + ">" + g[1] + "</option>").join("") + "</select>"
     + "</div></section>"
     + '<section class="card"><h2>Ta routine quotidienne</h2><div class="method" style="margin-top:14px">'
-    + [["5 min", "Révisions", "Toutes les cartes du jour, en répondant de tête avant de retourner."], ["15 min", "Une leçon", "Lis, écoute les exemples à voix haute, fais les 6 exercices. Si la leçon renvoie à ton livre, fais aussi les exercices de l'unité."], ["10 min", "Pratique", "Une dictée, une phrase de prononciation ou un petit texte corrigé."], ["10 à 30 min", "Immersion", "Une série, une vidéo, un podcast ou un article en anglais, sur un sujet qui te plaît."]].map((r, i) => '<div class="m"><span class="n">' + (i + 1) + "</span><div><b>" + r[1] + ' <span class="muted small">· ' + r[0] + "</span></b><p>" + r[2] + "</p></div></div>").join("")
+    + [["3 à 5 min", "Révisions", "Une petite dose de cartes (8 par défaut, réglable ci-dessus). Les autres attendent les jours suivants."], ["15 min", "Une leçon", "Lis, écoute les exemples à voix haute, fais les 6 exercices. Si la leçon renvoie à ton livre, fais aussi les exercices de l'unité."], ["10 min", "Pratique", "Une dictée, une phrase de prononciation ou un petit texte corrigé."], ["10 à 30 min", "Immersion", "Une série, une vidéo, un podcast ou un article en anglais, sur un sujet qui te plaît."]].map((r, i) => '<div class="m"><span class="n">' + (i + 1) + "</span><div><b>" + r[1] + ' <span class="muted small">· ' + r[0] + "</span></b><p>" + r[2] + "</p></div></div>").join("")
     + "</div></section>"
     + '<section class="card"><h2>Pourquoi ça marche</h2><div class="method" style="margin-top:14px">' + methods.map((m, i) => '<div class="m"><span class="n">' + (i + 1) + "</span><div><b>" + m[0] + "</b><p>" + m[1] + "</p></div></div>").join("") + "</div></section>"
     + '<section class="card"><h2>Avec ton livre <em style="font-style:italic">Essential Grammar in Use</em></h2><div class="prose" style="margin-top:10px"><p>Le livre couvre le A1 au B1 en 115 unités. Chaque leçon A2 et B1 de l\'appli indique les unités correspondantes. Fais d\'abord la leçon ici, puis lis la page de gauche de l\'unité et fais les exercices de la page de droite. Vérifie avec le corrigé (Key to Exercises, p. 283).</p><p>Si tu hésites sur ce qui te manque, fais le <b>Study guide</b> du livre (p. 271) : il t\'indique les unités à travailler. Au-delà du B1, l\'appli prend le relais avec les leçons B2, C1 et C2.</p></div></section>'
@@ -1157,7 +1176,9 @@ const ACT = {
   },
   exNext: () => { if (!Run) return; Run.i++; Run.answered = false; renderEx(); const b = $("#exbox"); if (b) b.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "nearest" }); },
   retry: () => { startRun(current.param); Run.retake = true; renderEx(); const b = $("#exbox"); if (b) b.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" }); },
-  revStart: () => revStart(),
+  revStart: () => revStart(false),
+  revMore: () => revStart(true),
+  revFlip: () => revFlip(),
   grade: el => revGrade(+el.dataset.q),
   learnSet: () => { const V = vById[current.param]; if (V) learnSet(V); },
   vquiz: () => { const V = vById[current.param]; if (V) vquizStart(V); },
@@ -1189,6 +1210,7 @@ const ACT = {
 };
 const SETTERS = {
   startLevel: v => { if (LEVELS.includes(v)) { S().startLevel = v; Store.change(); render(false); } },
+  minutes: v => { S().minutes = +v || 10; const d = S().days[dayKey()]; if (d) delete d.rt; Store.change(); updateHeader(); toast("Dès maintenant : " + capFor(S().minutes) + " cartes par jour"); },
   goal: v => { S().goal = Math.max(10, +v || 60); Store.change(); updateHeader(); },
   rate: v => { S().rate = +v || 1; Store.change(); if (Voice.tts && Voice.tts.setRate) Voice.tts.setRate(S().rate).catch(() => {}); Voice.say("This is how fast I will speak."); },
   prLevel: v => { PR.level = v; D = null; P = null; W.idx = null; W.res = null; renderPractice(); }
@@ -1204,7 +1226,6 @@ const FORMS = {
     const btn = $("#exbox form button"); if (btn) btn.disabled = true;
     exFeedback(ok);
   },
-  rev: () => revFlip(),
   dict: () => dictCheck()
 };
 document.addEventListener("click", e => {
