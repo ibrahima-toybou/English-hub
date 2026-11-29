@@ -73,6 +73,7 @@ const ICONS = {
   ear: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',
   ask: '<path d="M4 5h16v11H9l-5 4z"/><path d="M10 9.2a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.3M12 14h.01"/>',
   chev: '<path d="M9 6l6 6-6 6"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/>',
   slow: '<circle cx="12" cy="13" r="7.5"/><path d="M12 13V9M10 3h4"/>'
 };
 const icon = (n, cls) => '<svg class="ic' + (cls ? " " + cls : "") + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || "") + "</svg>";
@@ -452,12 +453,12 @@ const NAV = [
 function buildNav() {
   const html = NAV.map(n => '<a href="#' + n[0] + '" data-nav="' + n[0] + '">' + icon(n[2]) + "<span>" + n[1] + "</span>" + (n[0] === "revisions" ? '<span class="badge" data-due hidden></span>' : "") + "</a>").join("");
   $("#nav").innerHTML = html; $("#tabbar").innerHTML = html;
-  $("#st-plan").innerHTML = icon("target") + '<span class="plan-txt">Mon plan</span>';
+  $("#st-plan").innerHTML = icon("gear");
 }
 function updateNav() {
   const sec = current.name === "lesson" ? "parcours" : current.name === "vset" ? "vocabulaire" : current.name;
   $$("[data-nav]").forEach(a => { if (a.dataset.nav === sec) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
-  const pl = $("#st-plan"); if (pl) { if (sec === "plan") pl.setAttribute("aria-current", "page"); else pl.removeAttribute("aria-current"); }
+  const pl = $("#st-plan"); if (pl) { if (sec === "reglages") pl.setAttribute("aria-current", "page"); else pl.removeAttribute("aria-current"); }
 }
 function updateHeader() {
   const st = streak();
@@ -499,7 +500,7 @@ function render(top) {
   if (top) window.scrollTo(0, 0);
 }
 function onRemoteState() {
-  if (["aujourdhui", "parcours", "plan", "vocabulaire", "memo"].includes(current.name)) render(false);
+  if (["aujourdhui", "parcours", "reglages", "vocabulaire", "memo"].includes(current.name)) render(false);
   else updateHeader();
 }
 
@@ -582,7 +583,7 @@ VIEWS.aujourdhui = function () {
 
   const welcome = (!s.welcomed && s.xp === 0) ? '<section class="card welcome"><div class="card-head"><h2>Bienvenue</h2></div>'
     + '<div class="prose"><p>Chaque jour, ta <b>mission</b> tient en trois étapes : une leçon, tes révisions, une activité de pratique. Compte 30 à 45 minutes. Ta série de jours et ta ligne de progression A2 → C2 avancent à chaque activité.</p>'
-    + '<p>Tu as dit être au niveau A2 : c\'est le point de départ choisi. Tu peux le changer ici ou plus tard dans « Mon plan ».</p></div>'
+    + '<p>Tu as dit être au niveau A2 : c\'est le point de départ choisi. Tu peux le changer ici ou plus tard dans les réglages (icône d\'engrenage en haut).</p></div>'
     + '<div class="row" style="margin-top:14px"><label for="welcome-level" class="muted">Je commence au niveau</label><select class="field" id="welcome-level" data-set="startLevel">' + LEVELS.map(l => '<option value="' + l + '"' + (l === s.startLevel ? " selected" : "") + ">" + l + " · " + LEVEL_INFO[l].name + "</option>").join("") + '</select><button class="btn" data-act="welcomeDone">C\'est parti</button></div></section>' : "";
 
   return '<section class="today-hero"><div><p class="eyebrow">' + esc(date) + "</p><h1>" + hello + "</h1>"
@@ -1101,42 +1102,17 @@ function filterIrr(q) {
 }
 
 /* =========================================================================
-   View: plan and settings
+   View: settings
    ========================================================================= */
 let resetAsk = false;
-VIEWS.plan = function () {
-  const s = S(), w = weeksLeft(), L = currentLevel();
-  const hoursAt = { A2: 200, B1: 400, B2: 600, C1: 800, C2: 1100 };
-  const toB2 = Math.max(0, hoursAt.B2 - hoursAt[L]), toC2 = Math.max(0, hoursAt.C2 - hoursAt[L]);
-  const perDay = h => w ? (h / (w * 7)).toFixed(1).replace(".", ",") : "–";
-  const lessonsDone = Object.keys(s.lessons).length;
-  const methods = [
-    ["Répétition espacée", "On retient bien mieux en revoyant une information à intervalles croissants qu'en la relisant d'un bloc. C'est le rôle de l'onglet Révisions : chaque carte revient demain, puis dans 2, 4, 8, 16 jours."],
-    ["Rappel actif", "Chercher la réponse dans ta mémoire avant de la voir est plus efficace que relire. D'où les exercices à trous, les phrases à remettre dans l'ordre et les cartes à retourner."],
-    ["Input compréhensible", "Tu progresses en écoutant et en lisant de l'anglais un peu au-dessus de ton niveau, où tu comprends l'essentiel. Les exemples audio, les dictées et l'immersion ci-dessous servent à ça."],
-    ["Produire (output)", "Parler et écrire te montrent ce qui manque et fixent ce que tu sais. Prononciation, écriture corrigée et question au prof sont là pour ça."],
-    ["Régularité", "Vingt à quarante minutes chaque jour valent mieux que trois heures le dimanche. La série de jours et la mission du jour t'y aident."],
-    ["Erreurs utiles", "Chaque erreur faite en exercice revient en carte « Erreur à corriger ». Se tromper puis corriger aide à mémoriser."]
-  ];
-  return pageHead("Mon plan", "De A2 à C2 cette année", "")
-    + '<section class="card"><h2>Ton objectif, honnêtement</h2><div class="prose" style="margin-top:10px">'
-    + "<p>Les estimations de Cambridge en heures d'apprentissage guidé (cumulées) donnent un ordre de grandeur : A2 ≈ 200 h, B1 ≈ 400 h, B2 ≈ 600 h, C1 ≈ 800 h, C2 ≈ 1 000 à 1 200 h.</p>"
-    + "<p>Il te reste <b>" + plural(w, "semaine") + "</b> avant fin juin. Depuis ton niveau actuel (" + L + "), atteindre le B2 demande environ <b>" + perDay(toB2) + " h par jour</b>, et le C2 environ <b>" + perDay(toC2) + " h par jour</b>, en plus de tes cours.</p>"
-    + "<p>Conclusion : avec 45 à 60 minutes par jour, en plus des cours et d'un peu d'immersion, un <b>B2 solide en juin</b> est ambitieux mais réaliste. Le C1 est possible si tu ajoutes beaucoup d'anglais dans ta vie (séries, lectures, conversations). Le C2 se construit en général sur plusieurs années : tout le programme est quand même là pour que tu ailles aussi loin que possible.</p>"
-    + "</div></section>"
+VIEWS.reglages = function () {
+  const s = S(), lessonsDone = Object.keys(s.lessons).length;
+  return pageHead("Réglages", "Réglages", "")
     + '<section class="card"><h2>Réglages</h2><div class="kv" style="margin-top:14px">'
     + '<label for="set-level">Niveau de départ</label><select class="field" id="set-level" data-set="startLevel">' + LEVELS.map(l => '<option value="' + l + '"' + (l === s.startLevel ? " selected" : "") + ">" + l + " · " + LEVEL_INFO[l].name + "</option>").join("") + "</select>"
     + '<label for="set-goal">Objectif quotidien</label><select class="field" id="set-goal" data-set="goal">' + [[30, "30 XP · environ 15 min"], [60, "60 XP · environ 30 min"], [100, "100 XP · environ 45 min"], [150, "150 XP · environ 1 h"]].map(g => '<option value="' + g[0] + '"' + (g[0] === s.goal ? " selected" : "") + ">" + g[1] + "</option>").join("") + "</select>"
     + '<label for="set-minutes">Révisions par jour</label><select class="field" id="set-minutes" data-set="minutes">' + [[5, "5 cartes · environ 2 min"], [10, "8 cartes · environ 3 min"], [20, "12 cartes · environ 5 min"], [30, "18 cartes · environ 8 min"]].map(g => '<option value="' + g[0] + '"' + (g[0] === (s.minutes || 10) ? " selected" : "") + ">" + g[1] + "</option>").join("") + "</select>"
     + '<label for="set-rate" class="needs-audio">Vitesse de la voix</label><select class="field needs-audio" id="set-rate" data-set="rate">' + [[0.8, "Lente"], [0.9, "Un peu lente"], [1, "Normale"], [1.15, "Rapide"]].map(g => '<option value="' + g[0] + '"' + (g[0] === s.rate ? " selected" : "") + ">" + g[1] + "</option>").join("") + "</select>"
-    + "</div></section>"
-    + '<section class="card"><h2>Ta routine quotidienne</h2><div class="method" style="margin-top:14px">'
-    + [["3 à 5 min", "Révisions", "Une petite dose de cartes (8 par défaut, réglable ci-dessus). Les autres attendent les jours suivants."], ["15 min", "Une leçon", "Lis, écoute les exemples à voix haute, fais les 6 exercices. Si la leçon renvoie à ton livre, fais aussi les exercices de l'unité."], ["10 min", "Pratique", "Une dictée, une phrase de prononciation ou un petit texte corrigé."], ["10 à 30 min", "Immersion", "Une série, une vidéo, un podcast ou un article en anglais, sur un sujet qui te plaît."]].map((r, i) => '<div class="m"><span class="n">' + (i + 1) + "</span><div><b>" + r[1] + ' <span class="muted small">· ' + r[0] + "</span></b><p>" + r[2] + "</p></div></div>").join("")
-    + "</div></section>"
-    + '<section class="card"><h2>Pourquoi ça marche</h2><div class="method" style="margin-top:14px">' + methods.map((m, i) => '<div class="m"><span class="n">' + (i + 1) + "</span><div><b>" + m[0] + "</b><p>" + m[1] + "</p></div></div>").join("") + "</div></section>"
-    + '<section class="card"><h2>Avec ton livre <em style="font-style:italic">Essential Grammar in Use</em></h2><div class="prose" style="margin-top:10px"><p>Le livre couvre le A1 au B1 en 115 unités. Chaque leçon A2 et B1 de l\'appli indique les unités correspondantes. Fais d\'abord la leçon ici, puis lis la page de gauche de l\'unité et fais les exercices de la page de droite. Vérifie avec le corrigé (Key to Exercises, p. 283).</p><p>Si tu hésites sur ce qui te manque, fais le <b>Study guide</b> du livre (p. 271) : il t\'indique les unités à travailler. Au-delà du B1, l\'appli prend le relais avec les leçons B2, C1 et C2.</p></div></section>'
-    + '<section class="card"><h2>L\'immersion selon ton niveau</h2><div class="method" style="margin-top:14px">'
-    + [["A2 → B1", "Séries que tu connais déjà, en anglais avec sous-titres anglais. Vidéos courtes pour apprenants. Chansons avec les paroles."], ["B1 → B2", "Séries en VO sous-titres anglais, podcasts pour apprenants, articles courts sur tes centres d'intérêt, vidéos YouTube de créateurs anglophones."], ["B2 → C1", "Films sans sous-titres, actualités en anglais, romans jeunesse puis adultes, discussions en ligne ou échanges linguistiques."], ["C1 → C2", "Presse de qualité, essais, podcasts de débat, écriture régulière (journal, articles), conversations sur des sujets abstraits."]].map((r, i) => '<div class="m"><span class="n">' + (i + 1) + "</span><div><b>" + r[0] + "</b><p>" + r[1] + "</p></div></div>").join("")
     + "</div></section>"
     + '<section class="card"><h2>Ta sauvegarde</h2><p class="muted" id="sync-state" style="margin-top:8px">' + esc(SYNC_TEXT[Store.status]) + "</p>"
     + (STANDALONE ? '<p class="small" style="margin-top:8px">Sur ce site, chaque appareil garde sa propre progression. La <a href="' + CLAUDE_URL + '" target="_blank" rel="noopener">version Claude</a> enregistre la tienne sur ton compte et ajoute la correction de tes textes par Claude.</p>' : "")
