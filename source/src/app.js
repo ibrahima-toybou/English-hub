@@ -1114,11 +1114,7 @@ VIEWS.reglages = function () {
     + '<label for="set-minutes">Révisions par jour</label><select class="field" id="set-minutes" data-set="minutes">' + [[5, "5 cartes · environ 2 min"], [10, "8 cartes · environ 3 min"], [20, "12 cartes · environ 5 min"], [30, "18 cartes · environ 8 min"]].map(g => '<option value="' + g[0] + '"' + (g[0] === (s.minutes || 10) ? " selected" : "") + ">" + g[1] + "</option>").join("") + "</select>"
     + '<label for="set-rate" class="needs-audio">Vitesse de la voix</label><select class="field needs-audio" id="set-rate" data-set="rate">' + [[0.8, "Lente"], [0.9, "Un peu lente"], [1, "Normale"], [1.15, "Rapide"]].map(g => '<option value="' + g[0] + '"' + (g[0] === s.rate ? " selected" : "") + ">" + g[1] + "</option>").join("") + "</select>"
     + "</div></section>"
-    + '<section class="card"><h2>Ta sauvegarde</h2><p class="muted" id="sync-state" style="margin-top:8px">' + esc(SYNC_TEXT[Store.status]) + "</p>"
-    + (STANDALONE ? '<p class="small" style="margin-top:8px">Sur ce site, chaque appareil garde sa propre progression. La <a href="' + CLAUDE_URL + '" target="_blank" rel="noopener">version Claude</a> enregistre la tienne sur ton compte et ajoute la correction de tes textes par Claude.</p>' : "")
-    + '<p style="margin-top:10px">' + s.xp + " XP au total · " + plural(lessonsDone, "leçon") + " faite" + (lessonsDone > 1 ? "s" : "") + " · " + plural(Object.keys(s.vocab).length, "liste") + " de vocabulaire · " + plural(Object.keys(s.cards).length, "carte") + " en révision · record de " + plural(bestStreak(), "jour") + "</p>"
-    + (resetAsk ? '<div class="confirm" style="margin-top:14px"><b>Tout effacer ?</b><span>XP, série, leçons, cartes et textes seront supprimés. C\'est définitif.</span><div class="row"><button class="btn" style="background:var(--bad)" data-act="resetDo">Oui, tout effacer</button><button class="btn ghost" data-act="resetCancel">Annuler</button></div></div>' : '<div class="row" style="margin-top:14px"><button class="btn ghost small" data-act="resetAsk">Recommencer à zéro</button></div>')
-    + "</section>";
+    ;
 };
 
 /* =========================================================================
