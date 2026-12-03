@@ -380,6 +380,29 @@ select.field { width: auto; min-width: 200px; font-size: .95rem; padding: 9px 12
 .method .m p { color: var(--ink-2); font-size: .94rem; }
 .confirm { padding: 14px 16px; border-radius: var(--r-m); background: var(--bad-soft); display: grid; gap: 10px; }
 
+
+/* ---------- explanations ---------- */
+.xp { display: grid; gap: 8px; padding-top: 10px; margin-top: 4px; border-top: 1px dashed color-mix(in srgb, var(--ink-2) 35%, transparent); }
+.xp-h { font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); font-weight: 700; margin-top: 4px; }
+.xp-list { display: grid; gap: 6px; }
+.xp-ex { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 9px 12px; border-radius: var(--r-s); background: var(--surface); border: 1px solid var(--line); }
+.xp-ex > div { display: grid; gap: 1px; min-width: 0; }
+.xp-ex .en { font-weight: 700; }
+.xp-ex .fr { font-size: .88rem; color: var(--ink-2); }
+.xp-ex .note { font-size: .82rem; color: var(--accent); }
+.xp-ex .say { width: 30px; height: 30px; }
+details.mini { border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); margin-top: 4px; }
+details.mini > summary { display: flex; align-items: center; gap: 8px; padding: 11px 14px; font-weight: 700; color: var(--accent); }
+details.mini > summary .chev { margin-left: auto; transition: transform .2s; color: var(--ink-2); }
+details.mini[open] > summary .chev { transform: rotate(90deg); }
+.mini-body { padding: 0 14px 14px; display: grid; gap: 10px; }
+.mini-body > * { min-width: 0; }
+.learn { display: grid; gap: 10px; }
+.learn-h { font-weight: 700; padding: 10px 14px; border-radius: var(--r-m); }
+.learn-h.ko { background: var(--bad-soft); color: var(--bad); }
+.learn-h.mid { background: var(--warn-soft); color: var(--warn); }
+.feedback > * { min-width: 0; }
+
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 
@@ -20727,19 +20750,19 @@ const revMinutes = n => Math.max(1, Math.round(n * 25 / 60));
 const fmtDays = n => n === 1 ? "demain" : n < 31 ? "dans " + n + " j" : "dans " + Math.round(n / 30) + " mois";
 function cardData(key) {
   const p = key.split("|"), t = p[0], a = p[1], b = +p[2];
-  if (t === "L") { const L = byId[a]; const c = L && L.cards[b]; return c ? { front: c.fr, back: c.en, say: c.en, tag: L.level + " · " + L.title, level: L.level } : null; }
-  if (t === "V") { const V = vById[a]; const w = V && V.words[b]; return w ? { front: w.fr, hint: w.pos, back: w.en, say: w.en, extra: w.ex, extraFr: w.exFr, tag: V.level + " · " + V.title, level: V.level } : null; }
+  if (t === "L") { const L = byId[a]; const c = L && L.cards[b]; return c ? { front: c.fr, back: c.en, say: c.en, tag: L.level + " · " + L.title, level: L.level, lid: a } : null; }
+  if (t === "V") { const V = vById[a]; const w = V && V.words[b]; return w ? { front: w.fr, hint: w.pos, back: w.en, say: w.en, extra: w.ex, extraFr: w.exFr, tag: V.level + " · " + V.title, level: V.level, vid: a, wi: b } : null; }
   if (t === "M") {
     const L = byId[a]; const e = L && L.exercises[b]; if (!e) return null;
     const front = e.type === "order" ? e.fr : e.q;
-    return { front, back: fullSentence(e), say: fullSentence(e), extra: e.why, tag: "Erreur à corriger · " + L.title, level: L.level, mistake: true, frontRich: e.type !== "order" };
+    return { front, back: fullSentence(e), say: fullSentence(e), extra: e.why, tag: "Erreur à corriger · " + L.title, level: L.level, mistake: true, frontRich: e.type !== "order", lid: a, ei: b };
   }
   if (t === "X") {
     const it = (X[a] || [])[b]; if (!it) return null;
-    if (a === "phrasal") return { front: it.fr, back: it.v, say: it.v + ". " + it.ex, extra: it.ex, tag: "Verbe à particule · " + it.level, level: it.level };
-    if (a === "idioms") return { front: it.fr, back: it.en, say: it.en, extra: it.ex, tag: "Expression · " + it.level, level: it.level };
-    if (a === "falseFriends") return { front: "Que veut dire « " + it.en + " » ?", back: it.means, say: it.en, extra: "Piège : " + it.trap + ". " + it.ex, tag: "Faux ami" };
-    if (a === "daily") return { front: it.fr, back: it.en, say: it.en, extra: it.ex, tag: "Expression du quotidien" };
+    if (a === "phrasal") return { xk: a, xi: b, front: it.fr, back: it.v, say: it.v + ". " + it.ex, extra: it.ex, tag: "Verbe à particule · " + it.level, level: it.level };
+    if (a === "idioms") return { xk: a, xi: b, front: it.fr, back: it.en, say: it.en, extra: it.ex, tag: "Expression · " + it.level, level: it.level };
+    if (a === "falseFriends") return { xk: a, xi: b, front: "Que veut dire « " + it.en + " » ?", back: it.means, say: it.en, extra: "Piège : " + it.trap + ". " + it.ex, tag: "Faux ami" };
+    if (a === "daily") return { xk: a, xi: b, front: it.fr, back: it.en, say: it.en, extra: it.ex, tag: "Expression du quotidien" };
   }
   return null;
 }
@@ -21111,6 +21134,76 @@ function lrow(l) {
     + '<span class="meta">' + (r ? r.best + "/6" : l.minutes + " min") + "</span></a>";
 }
 
+
+/* =========================================================================
+   Explanations: the rule behind a question, close examples, and a short course ("Voir plus")
+   ========================================================================= */
+const STOP = new Set("the a an to of in on at and or is are was were be i you he she it we they my your his her our their this that with for not do does did have has had will would can could ___ le la les un une des de du et ou est en à au aux il elle on ne pas que qui pour dans sur avec ce cette ces se sa son ses".split(" "));
+const toks = s => norm(plain(s)).split(" ").filter(w => w.length > 1 && !STOP.has(w));
+function overlap(a, b) { const B = new Set(b); return a.reduce((n, w) => n + (B.has(w) ? 1 : 0), 0); }
+/* The "use" card of the lesson that best matches a question (its sentence, answer and explanation). */
+function bestUse(L, text) {
+  const t = toks(text); let best = L.uses[0], sc = -1;
+  L.uses.forEach(u => { const v = overlap(t, toks(u.title + " " + u.desc + " " + u.en)); if (v > sc) { sc = v; best = u; } });
+  return best;
+}
+/* Lesson examples closest to a sentence, the sentence itself excluded. */
+function closeExamples(L, text, n) {
+  const t = toks(text), self = norm(plain(text));
+  const pool = L.examples.map(e => ({ en: e.en, fr: e.fr, note: e.note })).concat(L.uses.map(u => ({ en: u.en, fr: u.fr })));
+  const seen = new Set();
+  return pool.map((e, i) => ({ e, v: overlap(t, toks(e.en)) * 10 - i * 0.01 }))
+    .filter(o => { const k = norm(plain(o.e.en)); if (k === self || seen.has(k)) return false; seen.add(k); return true; })
+    .sort((a, b) => b.v - a.v).slice(0, n || 3).map(o => o.e);
+}
+function exList(list) {
+  return '<div class="xp-list">' + list.map(e => '<div class="xp-ex"><div><span class="en">' + rich(e.en) + '</span><span class="fr">' + rich(e.fr) + "</span>" + (e.note ? '<span class="note">' + rich(e.note) + "</span>" : "") + "</div>" + sayBtn(e.en) + "</div>").join("") + "</div>";
+}
+/* Explanation block for a grammar point: the matching rule + close examples. */
+function explainGrammar(L, text, n) {
+  const u = bestUse(L, text);
+  return '<div class="xp"><p class="xp-h">La règle</p><p><b>' + rich(u.title) + "</b> : " + rich(u.desc) + '</p><p class="xp-h">Exemples</p>' + exList(closeExamples(L, text, n || 3)) + "</div>";
+}
+/* The short course behind "Voir plus". */
+function miniCourse(L) {
+  return '<details class="mini"><summary>' + icon("book") + " Voir plus : le petit cours" + icon("chev", "chev") + '</summary><div class="mini-body">'
+    + '<p class="goal small"><b>Objectif :</b> ' + rich(L.goal) + "</p>"
+    + '<div class="prose">' + L.intro.slice(0, 2).map(p => "<p>" + rich(p) + "</p>").join("") + "</div>"
+    + '<p class="xp-h">La forme</p><div class="formulas">' + L.formulas.map(f => '<div class="formula"><div class="k">' + rich(f.label) + '</div><div class="v">' + rich(f.value) + "</div></div>").join("") + "</div>"
+    + '<p class="xp-h">Quand l\'utiliser</p>' + exList(L.uses.map(u => ({ en: u.en, fr: u.fr, note: plain(u.title) + " : " + plain(u.desc) })))
+    + '<p class="xp-h">Pièges à éviter</p><div class="errors">' + L.errors.slice(0, 3).map(e => '<div class="err"><span class="bad">' + rich(e.bad) + '</span><span class="good">' + rich(e.good) + '</span><span class="why">' + rich(e.why) + "</span></div>").join("") + "</div>"
+    + '<div class="tip"><b>Astuce</b><span>' + rich(L.tip) + "</span></div>"
+    + '<a class="btn ghost small" href="#' + L.id + '">Ouvrir la leçon complète ' + icon("arrow") + "</a></div></details>";
+}
+/* Explanation for any review card (grammar sentence, mistake, word, expression). */
+function explainCard(c) {
+  if (c.lid && byId[c.lid]) {
+    const L = byId[c.lid];
+    const text = c.back + " " + (c.extra || "");
+    return explainGrammar(L, text, 3) + miniCourse(L);
+  }
+  if (c.vid && vById[c.vid]) {
+    const V = vById[c.vid], w = V.words[c.wi];
+    const others = V.words.filter((_, k) => k !== c.wi);
+    const near = others.filter(x => x.pos === w.pos).concat(others.filter(x => x.pos !== w.pos)).slice(0, 3);
+    return '<div class="xp"><p class="xp-h">Le mot en contexte</p>' + exList([{ en: w.ex, fr: w.exFr }])
+      + '<p class="small muted">Astuce : redis la phrase à voix haute, puis invente-en une sur toi avec <b>' + esc(w.en) + "</b>.</p></div>"
+      + '<details class="mini"><summary>' + icon("book") + " Voir plus : mots de la même liste" + icon("chev", "chev") + '</summary><div class="mini-body">'
+      + '<p class="small muted">Liste « ' + esc(V.title) + " ». Apprendre les mots par thème aide à les retenir ensemble.</p>"
+      + exList(near.map(x => ({ en: x.ex, fr: x.exFr, note: x.en + " (" + x.pos + ") = " + x.fr })))
+      + '<a class="btn ghost small" href="#' + V.id + '">Ouvrir la liste ' + icon("arrow") + "</a></div></details>";
+  }
+  if (c.xk) {
+    const arr = X[c.xk] || [], it = arr[c.xi] || {};
+    const same = arr.filter((x, k) => k !== c.xi && (!it.level || x.level === it.level)).slice(0, 3);
+    const lab = { phrasal: "Verbes à particule", idioms: "Expressions du même niveau", falseFriends: "Autres faux amis", daily: "Autres expressions" }[c.xk];
+    const row = x => c.xk === "phrasal" ? { en: x.ex, fr: "", note: x.v + " = " + x.fr } : c.xk === "falseFriends" ? { en: x.ex, fr: "", note: x.en + " = " + x.means + " · piège : " + x.trap } : { en: x.ex, fr: x.note || "", note: x.en + " = " + x.fr };
+    return '<div class="xp"><p class="xp-h">En contexte</p>' + exList([{ en: it.ex || c.back, fr: c.xk === "daily" ? it.note || "" : "", note: c.xk === "falseFriends" ? "Piège : " + it.trap : "" }]) + "</div>"
+      + '<details class="mini"><summary>' + icon("book") + " Voir plus : " + lab + icon("chev", "chev") + '</summary><div class="mini-body">' + exList(same.map(row)) + "</div></details>";
+  }
+  return "";
+}
+
 /* =========================================================================
    View: lesson
    ========================================================================= */
@@ -21181,6 +21274,8 @@ function exFeedback(ok) {
   $("#fb").innerHTML = '<div class="feedback ' + (ok ? "ok" : "ko") + '"><b>' + (ok ? "Correct" : "Pas tout à fait") + "</b>"
     + (ok ? "" : "<span>Bonne réponse : <b>" + esc(correctText(e)) + "</b></span>")
     + "<span>" + rich(e.why) + "</span>"
+    + explainGrammar(L, sent + " " + plain(e.why), ok ? 2 : 3)
+    + (ok ? "" : miniCourse(L))
     + '<div class="row" style="margin-top:8px"><button class="btn small" data-act="exNext" id="ex-next">' + (Run.i + 1 < L.exercises.length ? "Question suivante" : "Voir mon résultat") + "</button>"
     + '<button class="btn ghost small needs-audio" data-act="say" data-text="' + esc(sent) + '">' + icon("speaker") + " Écouter la phrase</button></div></div>";
   const nb = $("#ex-next"); if (nb && !isTouch) nb.focus({ preventScroll: true });
@@ -21245,18 +21340,26 @@ function renderRev() {
     html += '<p class="small muted">' + (c.mistake ? "Trouve la bonne réponse dans ta tête, puis vérifie." : "Dis la phrase en anglais dans ta tête (ou à voix haute), puis vérifie.") + '</p><div><button class="btn" id="rev-show" data-act="revFlip">Afficher la réponse</button></div>';
   } else {
     html += '<div class="back"><p class="en"><span>' + esc(c.back) + "</span>" + sayBtn(c.say || c.back) + "</p>" + (c.extra ? '<p class="muted">' + rich(c.extra) + "</p>" : "") + (c.extraFr ? '<p class="small muted">' + esc(c.extraFr) + "</p>" : "") + "</div>"
-      + '<div class="grades">' + [["Raté", 0], ["Difficile", 1], ["Facile", 2]].map(g => '<button class="grade g' + g[1] + '" data-act="grade" data-q="' + g[1] + '">' + g[0] + "<span>" + fmtDays(nextInterval(card, g[1])) + "</span></button>").join("") + "</div>";
+      + (Rev.learn != null
+        ? '<div class="learn"><p class="learn-h ' + (Rev.learn === 0 ? "ko" : "mid") + '">' + (Rev.learn === 0 ? "Raté : on reprend calmement. Cette carte revient demain." : "Difficile : voici de quoi la fixer. Elle revient " + fmtDays(Math.max(1, daysBetween(dayKey(), card.d))) + ".") + "</p>" + explainCard(c) + '<div><button class="btn" id="rev-next" data-act="revNext">' + (Rev.i + 1 < Rev.q.length ? "Carte suivante" : "Terminer") + " " + icon("arrow") + "</button></div></div>"
+        : '<div class="grades">' + [["Raté", 0], ["Difficile", 1], ["Facile", 2]].map(g => '<button class="grade g' + g[1] + '" data-act="grade" data-q="' + g[1] + '">' + g[0] + "<span>" + fmtDays(nextInterval(card, g[1])) + "</span></button>").join("") + "</div>");
   }
   box.innerHTML = html + "</div>";
+  if (Rev.learn != null && !isTouch) { const b = $("#rev-next"); if (b) b.focus({ preventScroll: true }); }
   if (!Rev.shown && !isTouch) { const b = $("#rev-show"); if (b) b.focus({ preventScroll: true }); }
 }
 function revFlip() { if (!Rev || Rev.shown) return; Rev.shown = true; renderRev(); }
 function revGrade(q) {
-  if (!Rev || !Rev.shown) return;
+  if (!Rev || !Rev.shown || Rev.learn) return;
   const key = Rev.q[Rev.i];
   gradeCard(key, q); bump("r"); Rev.n++; if (q > 0) Rev.ok++;
   addXP(q === 2 ? 3 : 2, true);
-  Rev.i++; Rev.shown = false;
+  if (q < 2) { Rev.learn = q; renderRev(); return; }
+  revNext();
+}
+function revNext() {
+  if (!Rev) return;
+  Rev.learn = null; Rev.i++; Rev.shown = false;
   if (Rev.i >= Rev.q.length) { Rev.done = true; toast(Rev.extra ? "Bonus terminé" : "Révisions du jour faites"); render(true); } else renderRev();
 }
 
@@ -21631,6 +21734,7 @@ const ACT = {
   revStart: () => revStart(false),
   revMore: () => revStart(true),
   revFlip: () => revFlip(),
+  revNext: () => revNext(),
   grade: el => revGrade(+el.dataset.q),
   learnSet: () => { const V = vById[current.param]; if (V) learnSet(V); },
   vquiz: () => { const V = vById[current.param]; if (V) vquizStart(V); },
@@ -21707,7 +21811,8 @@ document.addEventListener("keydown", e => {
   const typing = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   if (typing) return;
   if (!Rev.shown && (e.key === " " || e.key === "Enter")) { e.preventDefault(); revFlip(); }
-  else if (Rev.shown && ["1", "2", "3"].includes(e.key)) { e.preventDefault(); revGrade(+e.key - 1); }
+  else if (Rev.learn != null && (e.key === " " || e.key === "Enter")) { e.preventDefault(); revNext(); }
+  else if (Rev.shown && Rev.learn == null && ["1", "2", "3"].includes(e.key)) { e.preventDefault(); revGrade(+e.key - 1); }
 });
 window.addEventListener("hashchange", route);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { Store.pull(false); updateHeader(); } });
